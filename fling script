@@ -1,0 +1,157 @@
+-- [[ KEV OMNI-DESTRUCTION - V6.0 ]] --
+-- UPDATED: ALL PLAYER TARGETING / PLAYER LIST / TIPS
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local Attacking = false
+local Target = nil
+local AttackLoop = nil
+local SavedPos = nil
+local AllTargeting = false -- وضع تدمير الكل
+
+-- تنظيف القوى
+local function CleanForce()
+    local Char = LocalPlayer.Character
+    local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+    if Root then
+        for _, v in pairs(Root:GetChildren()) do
+            if v.Name == "KevForce" or v.Name == "KevSpin" then v:Destroy() end
+        end
+        Root.Velocity = Vector3.new(0,0,0)
+    end
+    if Char then
+        for _, v in pairs(Char:GetDescendants()) do
+            if v:IsA("BasePart") then v.CanCollide = true v.Massless = false end
+        end
+    end
+end
+
+-- نظام الهجوم واللزق (المحرك الأساسي)
+local function StartFling(Victim)
+    if not Victim or not Victim.Character then return end
+    Target = Victim
+    local Char = LocalPlayer.Character
+    local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+    
+    CleanForce()
+    
+    local Spin = Instance.new("BodyAngularVelocity", Root)
+    Spin.Name = "KevSpin"
+    Spin.AngularVelocity = Vector3.new(999999, 999999, 999999)
+    Spin.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+    Spin.P = math.huge
+
+    local Force = Instance.new("BodyVelocity", Root)
+    Force.Name = "KevForce"
+    Force.Velocity = Vector3.new(9e7, 9e7, 9e7)
+    Force.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+
+    AttackLoop = RunService.Heartbeat:Connect(function()
+        if not Attacking or not Target or not Target.Character or not Root then
+            if AttackLoop then AttackLoop:Disconnect() end
+            return
+        end
+        local VRoot = Target.Character:FindFirstChild("HumanoidRootPart")
+        if VRoot then
+            local Offset = Vector3.new(math.random(-10, 10)/20, math.random(-5, 5)/20, math.random(-10, 10)/20)
+            Root.CFrame = VRoot.CFrame * CFrame.new(Offset) * CFrame.Angles(math.rad(math.random(0,360)), math.rad(math.random(0,360)), math.rad(math.random(0,360)))
+            for _, part in pairs(Char:GetChildren()) do
+                if part:IsA("BasePart") then part.CanCollide = false part.Massless = true part.Velocity = Vector3.new(9e8, 9e8, 9e8) end
+            end
+        end
+    end)
+end
+
+-- نظام تدمير السيرفر بالكامل (All Mode)
+local function DestroyAll()
+    AllTargeting = true
+    Attacking = true
+    SavedPos = LocalPlayer.Character.HumanoidRootPart.CFrame
+    
+    while AllTargeting and Attacking do
+        for _, p in pairs(Players:GetPlayers()) do
+            if not AllTargeting or not Attacking then break end
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                StartFling(p)
+                task.wait(5) -- مدة الفرم لكل لاعب
+                if AttackLoop then AttackLoop:Disconnect() end
+            end
+        end
+        task.wait(0.1)
+    end
+end
+
+-- واجهة المستخدم V6 الاحترافية
+local function BuildGUI()
+    if CoreGui:FindFirstChild("KevV6") then CoreGui.KevV6:Destroy() end
+    local Screen = Instance.new("ScreenGui", CoreGui); Screen.Name = "KevV6"
+    
+    local Main = Instance.new("Frame", Screen)
+    Main.Size = UDim2.new(0, 260, 0, 250)
+    Main.Position = UDim2.new(0.5, -130, 0.5, -125)
+    Main.BackgroundColor3 = Color3.fromRGB(15, 0, 0); Main.Draggable = true; Main.Active = true
+    Instance.new("UICorner", Main)
+
+    local Title = Instance.new("TextLabel", Main)
+    Title.Size = UDim2.new(1, 0, 0, 35); Title.Text = "FINX OMNI V6"; Title.TextColor3 = Color3.new(1,1,1); Title.BackgroundColor3 = Color3.fromRGB(40,0,0)
+    Instance.new("UICorner", Title)
+
+    local Input = Instance.new("TextBox", Main)
+    Input.Size = UDim2.new(0.8, 0, 0, 30); Input.Position = UDim2.new(0.1, 0, 0.2, 0); Input.PlaceholderText = "Name or 'all'..."
+    Input.BackgroundColor3 = Color3.fromRGB(30,30,30); Input.TextColor3 = Color3.new(1,1,1)
+
+    local StartBtn = Instance.new("TextButton", Main)
+    StartBtn.Size = UDim2.new(0.4, 0, 0, 40); StartBtn.Position = UDim2.new(0.05, 0, 0.4, 0); StartBtn.Text = "ATTACK"
+    StartBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 0); StartBtn.TextColor3 = Color3.new(1,1,1)
+
+    local StopBtn = Instance.new("TextButton", Main)
+    StopBtn.Size = UDim2.new(0.4, 0, 0, 40); StopBtn.Position = UDim2.new(0.55, 0, 0.4, 0); StopBtn.Text = "STOP/BACK"
+    StopBtn.BackgroundColor3 = Color3.fromRGB(100, 0, 0); StopBtn.TextColor3 = Color3.new(1,1,1)
+
+    local ListBtn = Instance.new("TextButton", Main)
+    ListBtn.Size = UDim2.new(0.9, 0, 0, 30); ListBtn.Position = UDim2.new(0.05, 0, 0.6, 0); ListBtn.Text = "SHOW PLAYER LIST"
+    ListBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40); ListBtn.TextColor3 = Color3.new(1,1,1)
+
+    local Tip = Instance.new("TextLabel", Main)
+    Tip.Size = UDim2.new(0.9, 0, 0, 50); Tip.Position = UDim2.new(0.05, 0, 0.75, 0)
+    Tip.Text = "TIP: Type 'all' to target everyone. Use Stop to return back home."
+    Tip.TextColor3 = Color3.fromRGB(200, 200, 200); Tip.TextWrapped = true; Tip.BackgroundTransparency = 1; Tip.TextSize = 12
+
+    -- قائمة اللاعبين (بسيطة في الكونسول أو واجهة)
+    ListBtn.MouseButton1Click:Connect(function()
+        print("--- CURRENT PLAYERS ---")
+        for _, p in pairs(Players:GetPlayers()) do print(p.Name .. " (" .. p.DisplayName .. ")") end
+        Tip.Text = "Check Console (F9) for Player List!"
+    end)
+
+    StartBtn.MouseButton1Click:Connect(function()
+        local name = Input.Text:lower()
+        if name == "all" then
+            DestroyAll()
+        else
+            for _, p in pairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and (p.Name:lower():match(name) or p.DisplayName:lower():match(name)) then
+                    SavedPos = LocalPlayer.Character.HumanoidRootPart.CFrame
+                    Attacking = true
+                    StartFling(p)
+                    break
+                end
+            end
+        end
+    end)
+
+    StopBtn.MouseButton1Click:Connect(function()
+        Attacking = false
+        AllTargeting = false
+        if AttackLoop then AttackLoop:Disconnect() end
+        CleanForce()
+        if LocalPlayer.Character and SavedPos then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = SavedPos
+            SavedPos = nil
+        end
+    end)
+end
+
+BuildGUI()
